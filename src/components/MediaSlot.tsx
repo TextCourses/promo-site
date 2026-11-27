@@ -51,6 +51,11 @@ export type MediaSlotKind = 'image' | 'video' | 'file'
 export interface MediaSlotProps {
   id?: string
   alt?: string
+  /**
+   * Приоритетная загрузка: картинка на первом экране (LCP). Отключает
+   * lazy-загрузку и просит браузер скачать файл раньше остальных.
+   */
+  priority?: boolean
   className?: string
   kind?: MediaSlotKind
   downloadLabel?: string
@@ -428,6 +433,7 @@ function fileLabel({
 export default function MediaSlot({
   id,
   alt,
+  priority,
   className,
   kind: propKind,
   downloadLabel,
@@ -451,6 +457,15 @@ export default function MediaSlot({
   const shouldLoopVideo =
     videoPlayback === 'autoplay' &&
     slot?.video_intent?.loop_strategy !== 'hold-last-frame'
+
+  // LCP-картинки (hero) не должны грузиться лениво: иначе браузер откладывает
+  // их до расчёта раскладки и первый экран появляется позже.
+  // fetchpriority — в нижнем регистре намеренно: React 18.3 пропускает
+  // неизвестные строчные атрибуты без warning, а fetchPriority дал бы его.
+  // При переходе на React 19 заменить на fetchPriority.
+  const loadingAttrs = priority
+    ? { loading: 'eager' as const, fetchpriority: 'high' }
+    : { loading: 'lazy' as const }
 
   if (kind === 'file') {
     const label = fileLabel({ slot, alt, downloadLabel, children })
@@ -698,7 +713,7 @@ export default function MediaSlot({
             alt={alt || (slot && slot.alt) || ''}
             width={selectedWidth || undefined}
             height={selectedHeight || undefined}
-            loading="lazy"
+            {...loadingAttrs}
             decoding="async"
             className={className}
             style={{
@@ -727,7 +742,7 @@ export default function MediaSlot({
           objectPosition: selectedFocalPoint,
           ...(style || {}),
         }}
-        loading="lazy"
+        {...loadingAttrs}
         decoding="async"
       />
     </>

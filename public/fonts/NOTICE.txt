@@ -1,0 +1,19 @@
+Шрифты в этой папке — локальные копии для самохостинга.
+
+Manrope (400, 500, 600, 700)
+  Copyright 2018 The Manrope Project Authors
+  https://github.com/googlefonts/manrope
+  SIL Open Font License 1.1 — LICENSE-manrope.txt
+
+IBM Plex Sans (400, 500, 600, 700)
+  Copyright 2017 IBM Corp.
+  https://github.com/IBM/plex
+  SIL Open Font License 1.1 — LICENSE-ibm-plex.txt
+
+JetBrains Mono (400, 500, 600, 700)
+  Copyright 2020 The JetBrains Mono Project Authors
+  https://github.com/JetBrains/JetBrainsMono
+  SIL Open Font License 1.1 — LICENSE-jetbrains-mono.txt
+
+Файлы .woff2 — подмножества cyrillic, cyrillic-ext, latin, latin-ext,
+получены из Google Fonts CSS API. @font-face — в src/styles/fonts.css.
