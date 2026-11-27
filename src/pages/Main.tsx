@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ArrowDown, ArrowRight, Check, ChevronLeft, Code2, Menu, Terminal } from 'lucide-react'
 import { motion, AnimatePresence } from 'motion/react'
 import { Link } from 'react-router-dom'
@@ -50,10 +50,42 @@ function Header(): JSX.Element {
   </header>
 }
 
-function readYclid(): string | null {
+// yclid приходит из Директа один раз, при первом заходе. Сохраняем его на
+// вкладку, чтобы он не терялся при перезагрузке или возврате на страницу —
+// иначе офлайн-конверсия в Метрику уйдёт без привязки к объявлению.
+const YCLID_STORAGE_KEY = 'textcourses:yclid'
+const YCLID_RE = /^\d{1,32}$/
+
+function yclidFromUrl(): string | null {
   if (typeof window === 'undefined') return null
-  const value = new URLSearchParams(window.location.search).get('yclid')
-  return value && /^\d{1,32}$/.test(value) ? value : null
+  const fromUrl = new URLSearchParams(window.location.search).get('yclid')
+  return fromUrl && YCLID_RE.test(fromUrl) ? fromUrl : null
+}
+
+function yclidFromStorage(): string | null {
+  if (typeof window === 'undefined') return null
+  try {
+    const saved = window.sessionStorage.getItem(YCLID_STORAGE_KEY)
+    return saved && YCLID_RE.test(saved) ? saved : null
+  } catch {
+    return null
+  }
+}
+
+// Чистое чтение: используется как lazy-инициализатор состояния.
+function readYclid(): string | null {
+  return yclidFromUrl() ?? yclidFromStorage()
+}
+
+// Запись вынесена из рендера — побочные эффекты не должны жить в теле
+// компонента. Новый yclid перетирает старый: атрибуция по последнему клику.
+function saveYclid(value: string | null): void {
+  if (!value) return
+  try {
+    window.sessionStorage.setItem(YCLID_STORAGE_KEY, value)
+  } catch {
+    // sessionStorage недоступен — работаем только с yclid из текущего URL.
+  }
 }
 
 // Просмотр квиза отправляется один раз за загрузку страницы, а не за
@@ -97,7 +129,10 @@ function Quiz(): JSX.Element {
   const experience = answers.experience
   const isExperiencedManualQa = experience === 'Работаю ручным QA (Manual), хочу в автоматизацию'
   const route = isExperiencedManualQa ? 'skilled' : 'beginner'
-  const yclid = readYclid()
+  const [yclid] = useState<string | null>(readYclid)
+  useEffect(() => {
+    saveYclid(yclidFromUrl())
+  }, [])
   const startPayload = yclid ? `${route}_${yclid}` : route
   const encodedStartPayload = encodeURIComponent(startPayload)
   const checklistLink = answers.channel === 'В МАХ'

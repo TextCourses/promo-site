@@ -12,6 +12,25 @@ const PRIVACY_TITLE = 'Политика конфиденциальности —
 const PRIVACY_DESCRIPTION =
   'Политика обработки персональных данных TextCourses: какие данные собираются, цели обработки, сроки хранения и права субъекта по 152-ФЗ.'
 
+const OG_IMAGE = String(SEO.og_image_url || '').trim()
+
+// og:image требует абсолютный URL, а в seo.json допустим относительный путь.
+// new URL сам нормализует protocol-relative (//cdn/...) и кодирует пробелы.
+function absoluteUrl(value) {
+  if (!value) return ''
+  try {
+    return new URL(value, `${CANONICAL}/`).toString()
+  } catch {
+    return ''
+  }
+}
+
+// Размеры картинки в мета-тегах — только целые положительные числа.
+function positiveInt(value) {
+  const n = Number(value)
+  return Number.isInteger(n) && n > 0 ? n : null
+}
+
 // Метаданные из src/data/seo.json: описание, robots, canonical, Open Graph,
 // Twitter Card и JSON-LD. Заголовок страницы берётся из index.html — og:title
 // дублирует его, чтобы сниппет и вкладка совпадали.
@@ -23,7 +42,7 @@ function seoPlugin() {
     transformIndexHtml(html) {
       const tags = []
       const pageTitle = /<title>([^<]*)<\/title>/.exec(html)?.[1] || SEO.title
-      const hasImage = Boolean(SEO.og_image_url)
+      const hasImage = Boolean(OG_IMAGE)
 
       if (SEO.description) {
         tags.push({ tag: 'meta', attrs: { name: 'description', content: SEO.description }, injectTo: 'head' })
@@ -50,17 +69,25 @@ function seoPlugin() {
       // Без картинки og:image не отдаём, а Twitter-карточку понижаем до summary:
       // summary_large_image без изображения даёт битое превью.
       if (hasImage) {
-        tags.push({ tag: 'meta', attrs: { property: 'og:image', content: SEO.og_image_url }, injectTo: 'head' })
+        const imageUrl = absoluteUrl(OG_IMAGE)
+        const width = positiveInt(SEO.og_image_width)
+        const height = positiveInt(SEO.og_image_height)
+        tags.push({ tag: 'meta', attrs: { property: 'og:image', content: imageUrl }, injectTo: 'head' })
+        if (SEO.og_image_type) {
+          tags.push({ tag: 'meta', attrs: { property: 'og:image:type', content: SEO.og_image_type }, injectTo: 'head' })
+        }
         if (SEO.og_image_alt) {
           tags.push({ tag: 'meta', attrs: { property: 'og:image:alt', content: SEO.og_image_alt }, injectTo: 'head' })
         }
-        if (SEO.og_image_width) {
-          tags.push({ tag: 'meta', attrs: { property: 'og:image:width', content: String(SEO.og_image_width) }, injectTo: 'head' })
+        // width/height — только парой: часть скраперов ждёт оба или ни одного.
+        if (width && height) {
+          tags.push({ tag: 'meta', attrs: { property: 'og:image:width', content: String(width) }, injectTo: 'head' })
+          tags.push({ tag: 'meta', attrs: { property: 'og:image:height', content: String(height) }, injectTo: 'head' })
         }
-        if (SEO.og_image_height) {
-          tags.push({ tag: 'meta', attrs: { property: 'og:image:height', content: String(SEO.og_image_height) }, injectTo: 'head' })
+        tags.push({ tag: 'meta', attrs: { name: 'twitter:image', content: imageUrl }, injectTo: 'head' })
+        if (SEO.og_image_alt) {
+          tags.push({ tag: 'meta', attrs: { name: 'twitter:image:alt', content: SEO.og_image_alt }, injectTo: 'head' })
         }
-        tags.push({ tag: 'meta', attrs: { name: 'twitter:image', content: SEO.og_image_url }, injectTo: 'head' })
       }
       if (SEO.twitter_card) {
         tags.push({
@@ -118,9 +145,36 @@ function privacyEntryPlugin() {
       let html = source.replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/, '')
       if (landingTitle) html = html.replaceAll(landingTitle, PRIVACY_TITLE)
       if (landingDescription) html = html.replaceAll(landingDescription, PRIVACY_DESCRIPTION)
-      if (CANONICAL) html = html.replaceAll(CANONICAL, `${CANONICAL}/privacy/`)
+      // Точечно по атрибутам: глобальная замена по домену задела бы og:image,
+      // где тот же домен стоит в абсолютном URL картинки.
+      if (CANONICAL) {
+        html = html
+          .replaceAll(`href="${CANONICAL}"`, `href="${CANONICAL}/privacy/"`)
+          .replaceAll(`content="${CANONICAL}"`, `content="${CANONICAL}/privacy/"`)
+      }
 
       fs.writeFileSync(path.join(privacyDir, 'index.html'), html)
+    },
+  }
+}
+
+// lastmod в sitemap — дата сборки, а не захардкоженная дата в репозитории.
+function sitemapPlugin() {
+  let outDir = 'dist'
+  return {
+    name: 'sitemap-lastmod',
+    apply: 'build',
+    configResolved(config) {
+      outDir = path.resolve(config.root, config.build.outDir)
+    },
+    closeBundle() {
+      const file = path.join(outDir, 'sitemap.xml')
+      if (!fs.existsSync(file)) return
+      const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Moscow' }).format(new Date())
+      const xml = fs
+        .readFileSync(file, 'utf8')
+        .replace(/<lastmod>[^<]*<\/lastmod>/g, `<lastmod>${today}</lastmod>`)
+      fs.writeFileSync(file, xml)
     },
   }
 }
@@ -132,7 +186,7 @@ export default defineConfig(({ command }) => ({
   define: {
     __SG_PUBLISH_BUILD__: JSON.stringify(command === 'build'),
   },
-  plugins: [react(), seoPlugin(), privacyEntryPlugin()],
+  plugins: [react(), seoPlugin(), privacyEntryPlugin(), sitemapPlugin()],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
