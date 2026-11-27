@@ -3,7 +3,7 @@
  * ...
  */
 import { useEffect } from 'react'
-import { BrowserRouter, MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
+import { BrowserRouter, MemoryRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import type { ComponentType, ReactNode } from 'react'
 import Main from './pages/Main'
 import Privacy from './pages/Privacy'
@@ -30,6 +30,9 @@ export default function App(): JSX.Element {
       <Routes>
         <Route path="/" element={<Main />} />
         <Route path="/privacy" element={<Privacy />} />
+        {/* Неизвестный путь: 404.html восстанавливает адрес, роутер должен
+            вернуть на главную, а не рендерить пустой экран с кодом 200. */}
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       {/* Runtime сам покажет баннер, только если подключена аналитика. */}
       <CookieConsent privacyHref="/privacy" />

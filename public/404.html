@@ -1,13 +1,22 @@
 <!DOCTYPE html>
-<html>
+<html lang="ru">
 <head>
-  <meta charset="utf-8">
-  <title>Перенаправление...</title>
+  <meta charset="utf-8" />
+  <title>Перенаправление…</title>
   <script>
-    sessionStorage.redirect = location.href;
-    location.replace('/');   <!-- ← Перенаправляем в корень домена -->
+    // GitHub Pages отдаёт этот файл для любого неизвестного пути.
+    // Сохраняем путь и уходим в SPA, чтобы роутер открыл нужную страницу,
+    // а не главную.
+    (function () {
+      var target = location.pathname + location.search + location.hash;
+      try {
+        sessionStorage.setItem('spa-redirect', target);
+      } catch (e) {
+        // sessionStorage недоступен — просто уходим на главную.
+      }
+      location.replace('/');
+    })();
   </script>
 </head>
 <body></body>
 </html>
-

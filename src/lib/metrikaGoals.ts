@@ -49,6 +49,9 @@ export const GOALS = {
   quizStep2: 'quiz_step_2',
   quizStep3: 'quiz_step_3',
   quizStep4: 'quiz_step_4',
+  // Просмотр квиза: карточка попала во вьюпорт. Отделяет «не доскроллили»
+  // от «увидели, но не ответили». Цель должна быть создана в Метрике.
+  quizView: 'quiz_view',
   segmentBeginner: 'quiz_segment_beginner',
   segmentSkilled: 'quiz_segment_skilled',
   botClick: 'bot_click',
